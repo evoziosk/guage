@@ -524,13 +524,24 @@ def generate_configs() -> Dict[str, Any]:
     return {
         "mcpServers": {
             "guage": server_entry,
-            "modelpulse": server_entry,
         }
     }
 
 
+# Older versions registered the same server a second time under this name,
+# so agents saw every tool twice.
+LEGACY_SERVER_NAME = "modelpulse"
+
+
+def _drop_legacy_entry(servers: Dict[str, Any]) -> None:
+    """Remove the old duplicate entry, but only if it points at this server."""
+    legacy = servers.get(LEGACY_SERVER_NAME)
+    if isinstance(legacy, dict) and legacy.get("args") == ["-m", "src.mcp_server"]:
+        del servers[LEGACY_SERVER_NAME]
+
+
 def install_antigravity_config() -> bool:
-    """Register Guage & ModelPulse into ~/.gemini/config/mcp_config.json."""
+    """Register Guage into ~/.gemini/config/mcp_config.json."""
     config_dir = Path.home() / ".gemini" / "config"
     config_dir.mkdir(parents=True, exist_ok=True)
     mcp_file = config_dir / "mcp_config.json"
@@ -547,14 +558,14 @@ def install_antigravity_config() -> bool:
     mcp_servers = data.setdefault("mcpServers", {})
     cfg = generate_configs()
     mcp_servers["guage"] = cfg["mcpServers"]["guage"]
-    mcp_servers["modelpulse"] = cfg["mcpServers"]["modelpulse"]
+    _drop_legacy_entry(mcp_servers)
 
     mcp_file.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return True
 
 
 def install_claude_config() -> bool:
-    """Register Guage & ModelPulse into ~/.claude.json."""
+    """Register Guage into ~/.claude.json."""
     claude_file = Path.home() / ".claude.json"
     data = {}
     if claude_file.exists():
@@ -568,14 +579,14 @@ def install_claude_config() -> bool:
     mcp_servers = data.setdefault("mcpServers", {})
     cfg = generate_configs()
     mcp_servers["guage"] = cfg["mcpServers"]["guage"]
-    mcp_servers["modelpulse"] = cfg["mcpServers"]["modelpulse"]
+    _drop_legacy_entry(mcp_servers)
 
     claude_file.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
     return True
 
 
 def install_opencode_config() -> bool:
-    """Register Guage & ModelPulse into current opencode.json or ~/.config/opencode/opencode.json."""
+    """Register Guage into current opencode.json or ~/.config/opencode/opencode.json."""
     cfg = generate_configs()
     server_spec = cfg["mcpServers"]["guage"]
 
@@ -597,7 +608,7 @@ def install_opencode_config() -> bool:
                     data = {}
             mcp_sec = data.setdefault("mcp", {})
             mcp_sec["guage"] = server_spec
-            mcp_sec["modelpulse"] = server_spec
+            _drop_legacy_entry(mcp_sec)
             tf.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
             installed_any = True
             break
@@ -610,7 +621,7 @@ def main() -> None:
     parser.add_argument("--sessions", action="store_true", help="Print currently active sessions across all providers and exit")
     parser.add_argument("--json", action="store_true", help="Output full aggregated usage as JSON and exit")
     parser.add_argument("--config", action="store_true", help="Print MCP server JSON configuration snippet")
-    parser.add_argument("--install-all", action="store_true", help="Install ModelPulse MCP into Antigravity, Claude Code, and OpenCode configs")
+    parser.add_argument("--install-all", action="store_true", help="Install Guage MCP into Antigravity, Claude Code, and OpenCode configs")
     parser.add_argument("--install-antigravity", action="store_true", help="Install into ~/.gemini/config/mcp_config.json")
     parser.add_argument("--install-claude", action="store_true", help="Install into ~/.claude.json")
     parser.add_argument("--install-opencode", action="store_true", help="Install into opencode.json")

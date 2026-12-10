@@ -1,6 +1,6 @@
 {
   "mcp": {
-    "modelpulse": {
+    "guage": {
       "command": "python",
       "args": [
         "-m",
