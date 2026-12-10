@@ -143,18 +143,28 @@ This automatically registers the MCP server into:
 - **OpenCode**: `opencode.json`
 
 ### Manual MCP Server Configuration
-For Cursor, Windsurf, Claude Desktop, or custom tools, add the following to your agent's MCP config:
+For Cursor, Windsurf, Claude Desktop, or custom tools, print the entry for your machine and add it to your agent's MCP config:
+
+```bash
+guage mcp --config
+```
+
+It looks like this, with your own paths:
 
 ```json
 {
   "mcpServers": {
     "guage": {
-      "command": "python",
-      "args": ["-m", "src.mcp_server"]
+      "command": "/path/to/guage/.venv/bin/python",
+      "args": ["-m", "src.mcp_server"],
+      "cwd": "/path/to/guage",
+      "env": { "PYTHONPATH": "/path/to/guage" }
     }
   }
 }
 ```
+
+The `cwd` and `PYTHONPATH` let the server start from any project folder. Older versions also added a duplicate `modelpulse` entry; running the installer again removes it.
 
 ---
 

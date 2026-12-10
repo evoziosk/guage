@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from pathlib import Path
 from unittest.mock import MagicMock
 
 from src.mcp_server import MCPServer, generate_configs
@@ -138,5 +139,36 @@ def test_mcp_unknown_method():
 def test_generate_configs():
     cfg = generate_configs()
     assert "mcpServers" in cfg
-    assert "modelpulse" in cfg["mcpServers"]
-    assert cfg["mcpServers"]["modelpulse"]["args"] == ["-m", "src.mcp_server"]
+    assert list(cfg["mcpServers"]) == ["guage"]
+    assert cfg["mcpServers"]["guage"]["args"] == ["-m", "src.mcp_server"]
+
+
+def test_install_claude_registers_once_and_drops_legacy_duplicate(tmp_path, monkeypatch):
+    from src.mcp_server import install_claude_config
+
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    claude_file = tmp_path / ".claude.json"
+    claude_file.write_text(json.dumps({
+        "mcpServers": {
+            "modelpulse": {"command": "python", "args": ["-m", "src.mcp_server"]},
+            "other": {"command": "other-server"},
+        }
+    }))
+
+    assert install_claude_config()
+    servers = json.loads(claude_file.read_text())["mcpServers"]
+    assert "guage" in servers
+    assert "modelpulse" not in servers
+    assert servers["other"] == {"command": "other-server"}
+
+
+def test_install_keeps_unrelated_modelpulse_entry(tmp_path, monkeypatch):
+    from src.mcp_server import install_claude_config
+
+    monkeypatch.setattr(Path, "home", classmethod(lambda cls: tmp_path))
+    claude_file = tmp_path / ".claude.json"
+    claude_file.write_text(json.dumps({"mcpServers": {"modelpulse": {"command": "someone-elses-tool"}}}))
+
+    assert install_claude_config()
+    servers = json.loads(claude_file.read_text())["mcpServers"]
+    assert servers["modelpulse"] == {"command": "someone-elses-tool"}
